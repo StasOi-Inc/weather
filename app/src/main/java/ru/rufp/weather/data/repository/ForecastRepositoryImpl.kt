@@ -329,10 +329,6 @@ class ForecastRepositoryImpl @Inject constructor(
         )
     }
 
-    private companion object {
-        const val TAG = "ForecastRepository"
-    }
-
     override suspend fun buildSourceRows(): List<SourceRow> {
         val location = locationRepository.currentLocationOnce() ?: return emptyList()
         val now = Instant.now()
