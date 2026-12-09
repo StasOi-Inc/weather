@@ -9,7 +9,7 @@ on:
 
 jobs:
   unit-tests:
-    runs-on: macbuild
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -19,31 +19,11 @@ jobs:
           java-version: '17'
       - name: Install SDK components
         run: |
-          if [ -f ~/.macbuild/env.sh ]; then . ~/.macbuild/env.sh; fi
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install gh CLI
-        run: |
-          if [ -x "$HOME/.macbuild/bin/gh" ]; then
-            echo "gh already installed"
-          else
-            case "$(uname -m)" in
-              arm64) GH_ARCH="macOS_arm64" ;;
-              *) GH_ARCH="macOS_amd64" ;;
-            esac
-            mkdir -p "$HOME/.macbuild/bin"
-            curl -sSL -o "$HOME/.macbuild/gh.zip" \
-              "https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_${GH_ARCH}.zip"
-            unzip -oq "$HOME/.macbuild/gh.zip" -d "$HOME/.macbuild/gh-unzip"
-            cp "$HOME/.macbuild/gh-unzip/gh_2.62.0_${GH_ARCH}/bin/gh" "$HOME/.macbuild/bin/gh"
-            rm -rf "$HOME/.macbuild/gh-unzip" "$HOME/.macbuild/gh.zip"
-            "$HOME/.macbuild/bin/gh" --version
-          fi
-          echo "$HOME/.macbuild/bin" >> "$GITHUB_PATH"
       - name: Run unit tests
         run: |
-          if [ -f ~/.macbuild/env.sh ]; then . ~/.macbuild/env.sh; fi
           set -o pipefail
           ./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest --continue 2>&1 | \
             awk '/^e: |error: /{ printf "::error::%s\n", $0 } /^> Task .* FAILED/{ print } { print }' | \
@@ -55,7 +35,7 @@ jobs:
           path: app/build/reports/tests/
 
   assemble-debug:
-    runs-on: macbuild
+    runs-on: ubuntu-latest
     needs: unit-tests
     timeout-minutes: 60
     env:
@@ -69,20 +49,17 @@ jobs:
           java-version: '17'
       - name: Install SDK components
         run: |
-          if [ -f ~/.macbuild/env.sh ]; then . ~/.macbuild/env.sh; fi
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - run: |
-          if [ -f ~/.macbuild/env.sh ]; then . ~/.macbuild/env.sh; fi
-          ./gradlew :app:assembleDebug
+      - run: ./gradlew :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
   assemble-release:
-    runs-on: macbuild
+    runs-on: ubuntu-latest
     needs: unit-tests
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
@@ -107,37 +84,16 @@ jobs:
         run: echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > release-keystore.jks
       - name: Install SDK components
         run: |
-          if [ -f ~/.macbuild/env.sh ]; then . ~/.macbuild/env.sh; fi
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Install gh CLI
-        run: |
-          if [ -x "$HOME/.macbuild/bin/gh" ]; then
-            echo "gh already installed"
-          else
-            case "$(uname -m)" in
-              arm64) GH_ARCH="macOS_arm64" ;;
-              *) GH_ARCH="macOS_amd64" ;;
-            esac
-            mkdir -p "$HOME/.macbuild/bin"
-            curl -sSL -o "$HOME/.macbuild/gh.zip" \
-              "https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_${GH_ARCH}.zip"
-            unzip -oq "$HOME/.macbuild/gh.zip" -d "$HOME/.macbuild/gh-unzip"
-            cp "$HOME/.macbuild/gh-unzip/gh_2.62.0_${GH_ARCH}/bin/gh" "$HOME/.macbuild/bin/gh"
-            rm -rf "$HOME/.macbuild/gh-unzip" "$HOME/.macbuild/gh.zip"
-            "$HOME/.macbuild/bin/gh" --version
-          fi
-          echo "$HOME/.macbuild/bin" >> "$GITHUB_PATH"
-      - run: |
-          if [ -f ~/.macbuild/env.sh ]; then . ~/.macbuild/env.sh; fi
-          ./gradlew :app:assembleRelease
+      - run: ./gradlew :app:assembleRelease
       - name: Prepare release assets
         run: |
           VERSION_CODE=$(grep -E 'versionCode' app/build.gradle.kts | grep -oE '[0-9]+')
           APK_NAME="Weather-${GITHUB_REF_NAME}-${VERSION_CODE}-release.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK_NAME"
-          shasum -a 256 "$APK_NAME" > "$APK_NAME.sha256"
+          sha256sum "$APK_NAME" > "$APK_NAME.sha256"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
