@@ -1,12 +1,13 @@
 package ru.rufp.weather.data.remote.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class OpenMeteoForecastResponse(
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
-    val utcOffsetSeconds: Long = 0,
+    @SerialName("utc_offset_seconds") val utcOffsetSeconds: Long = 0,
     val hourly: OpenMeteoHourly = OpenMeteoHourly()
 )
 

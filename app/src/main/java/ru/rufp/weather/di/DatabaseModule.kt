@@ -23,7 +23,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): WeatherDatabase =
         Room.databaseBuilder(context, WeatherDatabase::class.java, "weather.db")
-            .addMigrations(WeatherDatabase.MIGRATION_1_2)
+            .addMigrations(WeatherDatabase.MIGRATION_1_2, WeatherDatabase.MIGRATION_2_3)
             .build()
 
     @Provides

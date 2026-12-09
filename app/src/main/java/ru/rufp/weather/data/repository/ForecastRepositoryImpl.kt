@@ -70,8 +70,12 @@ class ForecastRepositoryImpl @Inject constructor(
     private val aggregator = PrecipitationAggregator()
     private val weightCalculator = WeightCalculator()
 
-    override fun cachedForecast(): Flow<CachedForecast?> = cache.flow()
+    private companion object {
+        const val JOIN_TOLERANCE_MS = 60L * 60 * 1000
+        const val TAG = "ForecastRepository"
+    }
 
+    override fun cachedForecast(): Flow<CachedForecast?> = cache.flow()
     override suspend fun cachedForecastOnce(): CachedForecast? = cache.cached()
 
     override fun sourceRows(): Flow<List<SourceStateEntity>> = sourceStateDao.all()
@@ -274,11 +278,11 @@ class ForecastRepositoryImpl @Inject constructor(
         val from = now.minus(30, ChronoUnit.DAYS).toEpochMilli()
         val snapshots = snapshotsDao.forRange(location.id, from, now.toEpochMilli() + 1)
         val observations = observationsDao.forRange(location.id, from, now.toEpochMilli() + 1)
-        val obsByHour = observations.associateBy { it.targetHour }
+        val obsSorted = observations.sortedBy { it.targetHour }
 
         val samples = snapshots.groupBy { it.sourceId }.mapValues { (_, rows) ->
             rows.mapNotNull { snap ->
-                val obs = obsByHour[snap.targetHour] ?: return@mapNotNull null
+                val obs = ObservationMatcher.nearest(obsSorted, snap.targetHour) ?: return@mapNotNull null
                 val lead = ChronoUnit.HOURS.between(
                     Instant.ofEpochMilli(snap.issuedAt), Instant.ofEpochMilli(snap.targetHour)
                 )
@@ -318,6 +322,15 @@ class ForecastRepositoryImpl @Inject constructor(
         }
         sourceMetricsDao.clearForLocation(location.id)
         if (entities.isNotEmpty()) sourceMetricsDao.upsertAll(entities)
+        android.util.Log.i(
+            TAG,
+            "recomputeMetrics: snaps=${snapshots.size} obs=${observations.size} " +
+                "matched=${samples.values.sumOf { it.size }} pairs=${entities.sumOf { it.sampleCount }}"
+        )
+    }
+
+    private companion object {
+        const val TAG = "ForecastRepository"
     }
 
     override suspend fun buildSourceRows(): List<SourceRow> {

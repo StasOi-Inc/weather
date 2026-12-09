@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SourceStateEntity::class,
         SourceMetricEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class WeatherDatabase : RoomDatabase() {
@@ -31,6 +31,13 @@ abstract class WeatherDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE forecast_snapshots ADD COLUMN humidity REAL")
                 db.execSQL("ALTER TABLE forecast_snapshots ADD COLUMN pressure REAL")
                 db.execSQL("DELETE FROM source_state WHERE sourceId IN ('yandex', 'gismeteo')")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DELETE FROM observations")
+                db.execSQL("DELETE FROM source_metrics")
             }
         }
     }
