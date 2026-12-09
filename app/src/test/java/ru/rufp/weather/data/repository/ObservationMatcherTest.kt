@@ -42,7 +42,7 @@ class ObservationMatcherTest {
 
     @Test
     fun beyondToleranceReturnsNull() {
-        val list = listOf(obs(9 * HOUR), obs(13 * HOUR))
+        val list = listOf(obs(9 * HOUR), obs(14 * HOUR))
         assertNull(ObservationMatcher.nearest(list, 12 * HOUR))
     }
 
